@@ -155,3 +155,57 @@ h1 span { color: #a99bfa; }
   .sidebar-collapsed .desktop-collapse { display: none; }
   .delete-chat-button { opacity: 1; }
 }
+
+
+/* Menu contextuel des discussions, comme dans ChatGPT */
+.conversation-row { position: relative; touch-action: pan-y; }
+.conversation-options-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  color: #85899b;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
+}
+.conversation-row:hover .conversation-options-button,
+.conversation-row:focus-within .conversation-options-button,
+.conversation-menu-open .conversation-options-button { opacity: 1; }
+.conversation-options-button:hover { color: white; background: #ffffff12; }
+.conversation-context-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 4px;
+  width: 174px;
+  padding: 5px;
+  border: 1px solid #ffffff18;
+  border-radius: 10px;
+  background: #191c29;
+  box-shadow: 0 12px 35px #0009;
+}
+.conversation-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 7px;
+  color: #d7d9e3;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+.conversation-context-menu button:hover { background: #ffffff0d; }
+.conversation-context-menu .danger-option { color: #ff9292; }
+.conversation-context-menu .danger-option:hover { background: #ff6b6b16; }
+@media (max-width: 760px) {
+  .conversation-options-button { opacity: 1; }
+  .conversation-context-menu { right: 2px; }
+}
