@@ -130,3 +130,28 @@ h1 span { color: #a99bfa; }
   .suggestion-card { padding: 10px 12px; }
   .optional-tool { display: none; }
 }
+/* Navigation et gestion des conversations */
+.conversation-row { display: flex; align-items: center; gap: 3px; border-radius: 8px; }
+.conversation-row .conversation-item { flex: 1; min-width: 0; }
+.delete-chat-button { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border: 0; border-radius: 7px; color: #777c8d; background: transparent; cursor: pointer; opacity: 0; }
+.conversation-row:hover .delete-chat-button, .conversation-row:focus-within .delete-chat-button { opacity: 1; }
+.delete-chat-button:hover { color: #ff9292; background: #ff6b6b14; }
+.empty-search { padding: 8px 10px; color: #777c8d; font-size: 11px; }
+.typing-indicator { display: flex; align-items: center; gap: 5px; color: #85899b; font-size: 11px; }
+.typing-indicator span { width: 5px; height: 5px; border-radius: 50%; background: #a18bff; animation: prime-pulse 1s infinite ease-in-out; }
+.typing-indicator span:nth-child(2) { animation-delay: .15s; }
+.typing-indicator span:nth-child(3) { animation-delay: .3s; margin-right: 5px; }
+@keyframes prime-pulse { 0%, 80%, 100% { opacity: .35; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.sidebar-collapsed { width: 76px; flex-basis: 76px; padding-left: 12px; padding-right: 12px; }
+.sidebar-collapsed .brand-row { justify-content: center; padding-left: 0; padding-right: 0; }
+.sidebar-collapsed .brand-name, .sidebar-collapsed .new-chat-button span, .sidebar-collapsed .new-chat-plus, .sidebar-collapsed .sidebar-link span, .sidebar-collapsed .sidebar-section-title, .sidebar-collapsed .conversation-item span, .sidebar-collapsed .delete-chat-button, .sidebar-collapsed .plan-card, .sidebar-collapsed .profile-button span, .sidebar-collapsed .profile-button > svg { display: none; }
+.sidebar-collapsed .new-chat-button, .sidebar-collapsed .sidebar-link, .sidebar-collapsed .conversation-item { justify-content: center; padding-left: 8px; padding-right: 8px; }
+.sidebar-collapsed .conversation-row { justify-content: center; }
+.sidebar-collapsed .profile-button { justify-content: center; }
+.sidebar-collapsed .desktop-collapse { margin: 0; }
+@media (max-width: 760px) {
+  .sidebar-collapsed { width: min(290px,85vw); flex-basis: 270px; padding: 22px 15px 14px; }
+  .sidebar-collapsed .brand-name, .sidebar-collapsed .new-chat-button span, .sidebar-collapsed .new-chat-plus, .sidebar-collapsed .sidebar-link span, .sidebar-collapsed .sidebar-section-title, .sidebar-collapsed .conversation-item span, .sidebar-collapsed .plan-card, .sidebar-collapsed .profile-button span, .sidebar-collapsed .profile-button > svg { display: initial; }
+  .sidebar-collapsed .desktop-collapse { display: none; }
+  .delete-chat-button { opacity: 1; }
+}
