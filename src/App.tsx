@@ -38,6 +38,8 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [menuConversationId, setMenuConversationId] = useState<string | null>(null);
 
   const active = conversations.find((conversation) => conversation.id === activeId) ?? conversations[0];
   const messages = active?.messages ?? [];
@@ -61,7 +63,25 @@ export default function App() {
     setSidebarOpen(false);
   }
 
+  function cancelLongPress() {
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = null;
+  }
+
+  function renameConversation(id: string) {
+    const conversation = conversations.find((item) => item.id === id);
+    if (!conversation) return;
+    const nextTitle = window.prompt("Nouveau nom de la discussion :", conversation.title);
+    if (nextTitle?.trim()) {
+      setConversations((current) => current.map((item) =>
+        item.id === id ? { ...item, title: nextTitle.trim().slice(0, 60) } : item
+      ));
+    }
+    setMenuConversationId(null);
+  }
+
   function deleteConversation(id: string) {
+    setMenuConversationId(null);
     const remaining = conversations.filter((conversation) => conversation.id !== id);
     if (remaining.length === 0) {
       const replacement = { id: crypto.randomUUID(), title: "Nouvelle discussion", messages: [] };
@@ -157,17 +177,46 @@ export default function App() {
         <div className="sidebar-section-title">RÉCENT</div>
         <div className="conversation-list">
           {filteredConversations.map((conversation) => (
-            <div key={conversation.id} className={`conversation-row ${activeId === conversation.id ? "conversation-active" : ""}`}>
+            <div
+              key={conversation.id}
+              className={`conversation-row ${activeId === conversation.id ? "conversation-active" : ""} ${menuConversationId === conversation.id ? "conversation-menu-open" : ""}`}
+              onPointerDown={(event) => {
+                if (event.pointerType === "touch" || event.pointerType === "pen") {
+                  cancelLongPress();
+                  longPressTimer.current = setTimeout(() => setMenuConversationId(conversation.id), 550);
+                }
+              }}
+              onPointerUp={cancelLongPress}
+              onPointerLeave={cancelLongPress}
+              onPointerCancel={cancelLongPress}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                cancelLongPress();
+                setMenuConversationId(conversation.id);
+              }}
+            >
               <button className="conversation-item" onClick={() => {
+                if (menuConversationId === conversation.id) return;
                 setActiveId(conversation.id);
                 setSidebarOpen(false);
               }}>
                 <MessageSquare size={15} />
                 <span>{conversation.title}</span>
               </button>
-              <button className="delete-chat-button" title="Supprimer la discussion" aria-label={`Supprimer ${conversation.title}`} onClick={() => deleteConversation(conversation.id)}>
-                <Trash2 size={14} />
+              <button
+                className="conversation-options-button"
+                title="Options de la discussion"
+                aria-label={`Options de ${conversation.title}`}
+                onClick={() => setMenuConversationId((current) => current === conversation.id ? null : conversation.id)}
+              >
+                <MoreHorizontal size={17} />
               </button>
+              {menuConversationId === conversation.id && (
+                <div className="conversation-context-menu">
+                  <button onClick={() => renameConversation(conversation.id)}><SquarePen size={15} /> Renommer</button>
+                  <button className="danger-option" onClick={() => deleteConversation(conversation.id)}><Trash2 size={15} /> Supprimer</button>
+                </div>
+              )}
             </div>
           ))}
           {filteredConversations.length === 0 && <p className="empty-search">Aucune discussion trouvée.</p>}
