@@ -36,6 +36,7 @@ export default function App() {
   });
   const [activeId, setActiveId] = useState("welcome");
   const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -59,18 +60,13 @@ export default function App() {
     setSidebarOpen(false);
   }
 
-  function sendMessage(event?: FormEvent, suggestedText?: string) {
+  async function sendMessage(event?: FormEvent, suggestedText?: string) {
     event?.preventDefault();
     const text = (suggestedText ?? input).trim();
-    if (!text || !active) return;
+    if (!text || !active || sending) return;
 
     const userMessage: Message = { id: crypto.randomUUID(), role: "user", content: text };
-    const assistantMessage: Message = {
-      id: crypto.randomUUID(),
-      role: "assistant",
-      content: "Je suis l'interface de Prime AI. Mon moteur d'intelligence artificielle n'est pas encore connecté. C'est la prochaine étape du projet : nous ajouterons une API IA pour que je puisse réellement répondre à tes questions.",
-    };
-
+    const nextMessages = [...messages, userMessage];
     setConversations((current) => current.map((conversation) =>
       conversation.id === active.id
         ? {
@@ -78,11 +74,48 @@ export default function App() {
             title: conversation.messages.length === 0
               ? text.slice(0, 34) + (text.length > 34 ? "…" : "")
               : conversation.title,
-            messages: [...conversation.messages, userMessage, assistantMessage],
+            messages: [...conversation.messages, userMessage],
           }
         : conversation
     ));
     setInput("");
+    setSending(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error || "Une erreur est survenue.");
+
+      const assistantMessage: Message = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: data.answer,
+      };
+      setConversations((current) => current.map((conversation) =>
+        conversation.id === active.id
+          ? { ...conversation, messages: [...conversation.messages, assistantMessage] }
+          : conversation
+      ));
+    } catch (error) {
+      const assistantMessage: Message = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: error instanceof Error ? error.message : "Impossible de contacter Prime AI.",
+      };
+      setConversations((current) => current.map((conversation) =>
+        conversation.id === active.id
+          ? { ...conversation, messages: [...conversation.messages, assistantMessage] }
+          : conversation
+      ));
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -191,7 +224,7 @@ export default function App() {
                   sendMessage();
                 }
               }}
-              placeholder="Écrivez votre message à Prime AI…"
+              placeholder={sending ? "Prime AI réfléchit…" : "Écrivez votre message à Prime AI…"}
               rows={1}
               aria-label="Votre message"
             />
@@ -203,11 +236,11 @@ export default function App() {
               </div>
               <div className="composer-right">
                 <button type="button" className="tool-button voice-button" title="Mode vocal (bientôt disponible)" disabled><Mic size={17} /></button>
-                <button type="submit" className="send-button" disabled={!input.trim()} aria-label="Envoyer"><ArrowUp size={19} /></button>
+                <button type="submit" className="send-button" disabled={!input.trim() || sending} aria-label="Envoyer"><ArrowUp size={19} /></button>
               </div>
             </div>
           </form>
-          <p className="disclaimer"><Bot size={13} /> Prime AI est en cours de construction. Les réponses IA seront activées prochainement.</p>
+          <p className="disclaimer"><Bot size={13} /> {sending ? "Prime AI prépare une réponse…" : "Prime AI peut se tromper. Vérifiez les informations importantes."}</p>
         </div>
       </main>
     </div>
