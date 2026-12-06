@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   ArrowUp, Bot, ChevronDown, Command, FileText, Globe2, ImagePlus,
   Menu, MessageSquare, Mic, MoreHorizontal, Plus, Search, Settings2,
-  Sparkles, SquarePen, X
+  Sparkles, SquarePen, Trash2, X
 } from "lucide-react";
 
 type Message = { id: string; role: "user" | "assistant"; content: string };
@@ -11,13 +11,9 @@ type Conversation = { id: string; title: string; messages: Message[] };
 const starterPrompts = [
   { icon: Globe2, title: "Explorer un sujet", text: "Explique-moi un sujet simplement" },
   { icon: FileText, title: "Écrire quelque chose", text: "Aide-moi à rédiger un texte" },
-  { icon: Code2Icon, title: "Programmer", text: "Aide-moi à créer un projet informatique" },
+  { icon: Command, title: "Programmer", text: "Aide-moi à créer un projet informatique" },
   { icon: Sparkles, title: "Trouver des idées", text: "Propose-moi des idées originales" },
 ];
-
-function Code2Icon(props: { size?: number }) {
-  return <Command size={props.size ?? 18} />;
-}
 
 const initialConversation: Conversation = {
   id: "welcome",
@@ -38,11 +34,16 @@ export default function App() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const active = conversations.find((conversation) => conversation.id === activeId) ?? conversations[0];
   const messages = active?.messages ?? [];
+  const filteredConversations = conversations.filter((conversation) =>
+    conversation.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   useEffect(() => {
     localStorage.setItem("prime-ai-conversations", JSON.stringify(conversations));
@@ -58,6 +59,18 @@ export default function App() {
     setActiveId(conversation.id);
     setInput("");
     setSidebarOpen(false);
+  }
+
+  function deleteConversation(id: string) {
+    const remaining = conversations.filter((conversation) => conversation.id !== id);
+    if (remaining.length === 0) {
+      const replacement = { id: crypto.randomUUID(), title: "Nouvelle discussion", messages: [] };
+      setConversations([replacement]);
+      setActiveId(replacement.id);
+    } else {
+      setConversations(remaining);
+      if (activeId === id) setActiveId(remaining[0].id);
+    }
   }
 
   async function sendMessage(event?: FormEvent, suggestedText?: string) {
@@ -90,7 +103,7 @@ export default function App() {
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data?.error || "Une erreur est survenue.");
+      if (!response.ok) throw new Error(data?.error || "Le moteur IA n'est pas encore disponible.");
 
       const assistantMessage: Message = {
         id: crypto.randomUUID(),
@@ -102,11 +115,11 @@ export default function App() {
           ? { ...conversation, messages: [...conversation.messages, assistantMessage] }
           : conversation
       ));
-    } catch (error) {
+    } catch {
       const assistantMessage: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: error instanceof Error ? error.message : "Impossible de contacter Prime AI.",
+        content: "Le moteur IA de Prime AI n'est pas encore connecté. Tu peux déjà utiliser l'interface et retrouver tes discussions ; nous connecterons un fournisseur d'IA dans une prochaine étape.",
       };
       setConversations((current) => current.map((conversation) =>
         conversation.id === active.id
@@ -119,43 +132,45 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? "app-shell-collapsed" : ""}`}>
       {sidebarOpen && <button className="mobile-backdrop" aria-label="Fermer le menu" onClick={() => setSidebarOpen(false)} />}
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
         <div className="brand-row">
           <div className="brand-mark"><Sparkles size={20} /></div>
           <span className="brand-name">prime<span>ai</span></span>
           <button className="icon-button sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Fermer"><X size={18} /></button>
-          <button className="icon-button desktop-collapse" aria-label="Réduire le menu"><MoreHorizontal size={19} /></button>
+          <button className="icon-button desktop-collapse" onClick={() => setSidebarCollapsed((value) => !value)} aria-label="Réduire ou agrandir le menu"><MoreHorizontal size={19} /></button>
         </div>
 
-        <button className="new-chat-button" onClick={newChat}>
+        <button className="new-chat-button" onClick={newChat} title="Nouvelle discussion">
           <SquarePen size={17} /> <span>Nouvelle discussion</span> <Plus size={16} className="new-chat-plus" />
         </button>
 
-        <button className="sidebar-link" onClick={() => setSearchOpen((value) => !value)}>
-          <Search size={17} /> Rechercher
+        <button className="sidebar-link" onClick={() => { setSearchOpen((value) => !value); setSearchQuery(""); }}>
+          <Search size={17} /> <span>Rechercher</span>
           <span className="shortcut">⌘ K</span>
         </button>
         {searchOpen && (
-          <input className="search-input" autoFocus placeholder="Rechercher une discussion…" onChange={(event) => {
-            const value = event.target.value.toLowerCase();
-            const match = conversations.find((conversation) => conversation.title.toLowerCase().includes(value));
-            if (match) setActiveId(match.id);
-          }} />
+          <input className="search-input" autoFocus placeholder="Rechercher une discussion…" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
         )}
 
         <div className="sidebar-section-title">RÉCENT</div>
         <div className="conversation-list">
-          {conversations.map((conversation) => (
-            <button key={conversation.id} className={`conversation-item ${activeId === conversation.id ? "conversation-active" : ""}`} onClick={() => {
-              setActiveId(conversation.id);
-              setSidebarOpen(false);
-            }}>
-              <MessageSquare size={15} />
-              <span>{conversation.title}</span>
-            </button>
+          {filteredConversations.map((conversation) => (
+            <div key={conversation.id} className={`conversation-row ${activeId === conversation.id ? "conversation-active" : ""}`}>
+              <button className="conversation-item" onClick={() => {
+                setActiveId(conversation.id);
+                setSidebarOpen(false);
+              }}>
+                <MessageSquare size={15} />
+                <span>{conversation.title}</span>
+              </button>
+              <button className="delete-chat-button" title="Supprimer la discussion" aria-label={`Supprimer ${conversation.title}`} onClick={() => deleteConversation(conversation.id)}>
+                <Trash2 size={14} />
+              </button>
+            </div>
           ))}
+          {filteredConversations.length === 0 && <p className="empty-search">Aucune discussion trouvée.</p>}
         </div>
 
         <div className="sidebar-bottom">
@@ -163,11 +178,11 @@ export default function App() {
             <div className="plan-icon"><Sparkles size={16} /></div>
             <div><strong>Prime AI</strong><span>Votre espace intelligent</span></div>
           </div>
-          <button className="profile-button">
+          <div className="profile-button">
             <div className="avatar">P</div>
             <span><strong>Mon espace</strong><small>Version de démarrage</small></span>
             <Settings2 size={17} />
-          </button>
+          </div>
         </div>
       </aside>
 
@@ -176,7 +191,7 @@ export default function App() {
           <div className="topbar-left">
             <button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button>
             <div className="model-picker"><span className="model-dot" /> Prime AI <ChevronDown size={15} /></div>
-            <span className="preview-label">APERÇU</span>
+            <span className="preview-label">IA NON CONNECTÉE</span>
           </div>
           <button className="topbar-action" onClick={newChat}><Plus size={16} /> <span>Nouveau chat</span></button>
         </header>
@@ -208,6 +223,7 @@ export default function App() {
                   </div>
                 </article>
               ))}
+              {sending && <div className="typing-indicator"><span /><span /><span /> Prime AI prépare une réponse…</div>}
               <div ref={bottomRef} />
             </div>
           )}
